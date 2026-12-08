@@ -1,9 +1,10 @@
 package config
 
-
 import (
 	"errors"
+	"fmt"
 	"log"
+	"log/slog"
 	"os"
 	"time"
 
@@ -26,6 +27,7 @@ type App struct {
 	Name            string
 	Port            string
 	Host            string
+	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
 }
 
@@ -38,13 +40,18 @@ func LoadEnv() {
 
 func Load() (*Config, error) {
 	var errs []error
-
+	var level slog.Level
 
 	timeout, err := time.ParseDuration(Getenv("APP_TIME_DURATION", "30s"))
 	if  err != nil {
 		errs = append(errs, err)
 	}
 
+	logLevel := Getenv("LOG_LEVEL", "info")
+
+	if err := level.UnmarshalText([]byte(logLevel)); err != nil {
+		errs = append(errs, fmt.Errorf("invalid LOG_LEVEL: %w", err))
+	}
 
 	if err := errors.Join(errs...); err != nil {
 		return nil, err

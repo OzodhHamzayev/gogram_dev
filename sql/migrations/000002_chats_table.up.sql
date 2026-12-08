@@ -1,0 +1,9 @@
+CREATE TABLE chats (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    direct_key TEXT UNIQUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ
+
+);

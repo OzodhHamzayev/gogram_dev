@@ -2,25 +2,45 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"gogram/internal/app"
 	"gogram/internal/config"
-	"gogram/internal/platform/postgres"
-	"log"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
 )
-func init() {
-	config.LoadEnv()
-}
 
 func main() {
+	if err := run(); err != nil {
+		log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+		log.Error("application stopped with error", "err", err)
+		os.Exit(1)
+	}
+}
 
-	pgxpool, err := postgres.Connect(context.Background())
+func run() error {
+
+	cfg, err := config.Load()
 	if err != nil {
-		log.Println("Postgres connection failed:", err)
-		return
+		return err
 	}
 
-	defer pgxpool.Close()
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: cfg.App.LogLevel,
+	}))
 
-	fmt.Println("Postgres connected successfully")
+	logger.Debug("debug message")
+	logger.Info("server started")
+	logger.Warn("something unusual")
+	logger.Error("database connection failed")
 
+
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
+
+	return app.Run(ctx, *cfg, logger)
 }
