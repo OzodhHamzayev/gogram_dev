@@ -12,8 +12,9 @@ import (
 )
 
 type Config struct {
-	DB  *DB
-	App *App
+	DB  		*DB
+	App 		*App
+	GoogleOauth *GoogleOauth
 }
 
 type DB struct {
@@ -29,6 +30,13 @@ type App struct {
 	Host            string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
+}
+
+
+type GoogleOauth struct {
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string
 }
 
 func LoadEnv() {
@@ -70,6 +78,11 @@ func Load() (*Config, error) {
 			Host: Getenv("APP_HOST", "localhost"),
 			Port: Getenv("APP_PORT", "8080"),
 			ShutdownTimeout: timeout,
+		},
+		GoogleOauth: &GoogleOauth{
+			GoogleClientID: Getenv("GOOGLE_CLIENT_ID", ""),
+			GoogleClientSecret: Getenv("GOOGLE_CLIENT_SECRET", ""),
+			GoogleRedirectURL: Getenv("GOOGLE_REDIRECT_URL","http://127.0.0.1:8080/auth/google/callback"),
 		},
 	}
 

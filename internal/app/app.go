@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"gogram/internal/config"
+	"gogram/internal/handler"
 	"gogram/internal/platform/postgres"
+	"gogram/internal/routes"
+	"gogram/internal/service"
 	"log/slog"
 	"net/http"
 	"time"
@@ -19,7 +22,16 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	mux := http.NewServeMux()
+	googleService := &service.GoogleOAuthService{
+		ClientID: cfg.GoogleOauth.GoogleClientID,
+		RedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
+		ClientSecret: cfg.GoogleOauth.GoogleClientSecret,
+	}
+    h := &handler.Handler{
+        GoogleOAuth: googleService,
+        GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
+    }
+	mux := routes.SetupRoutes(h)
 	mux.HandleFunc("GET /health", healthHandler(pool))
 
 	srv := &http.Server{

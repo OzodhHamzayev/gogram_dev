@@ -33,6 +33,8 @@ func run() error {
 	logger.Info("server started")
 	logger.Warn("something unusual")
 	logger.Error("database connection failed")
+	
+	slog.SetDefault(logger)
 
 
 	ctx, stop := signal.NotifyContext(
