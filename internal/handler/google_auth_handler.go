@@ -129,10 +129,6 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	log.Print(googleUser.Sub)
-	log.Print(googleUser.Email)
-	log.Print(googleUser.EmailVerified)
-	log.Print(googleUser.Name)
-	log.Print(googleUser.Picture)
 
 
 	slog.Info("google oauth callback succeeded")
