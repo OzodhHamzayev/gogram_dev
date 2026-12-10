@@ -6,17 +6,17 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"gogram/internal/models"
+	"log"
 	"log/slog"
 	"net/http"
 	"net/url"
 )
 
-
 type GoogleOAuthService interface {
 	AuthURL(state string, codeChallenge string) string
 	ExchangeCode(ctx context.Context, code, codeVerifier string) (*models.GoogleToken, error)
+	VerifyIDToken(ctx context.Context, rawIDToken string) (*models.GoogleUser, error)
 }
-
 
 func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	slog.Debug("google login started", "remote_addr", r.RemoteAddr)
@@ -34,18 +34,18 @@ func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	if _, err := rand.Read(b); err != nil {
 		slog.Error("failed to generate oauth state", "err", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
-    	return
+		return
 	}
 	state := base64.RawURLEncoding.EncodeToString(b)
 
-	cookie := &http.Cookie {
-		Name: "oauth_state",
-		Value: state,
-		Path: "/",
+	cookie := &http.Cookie{
+		Name:     "oauth_state",
+		Value:    state,
+		Path:     "/",
 		HttpOnly: true,
-		Secure: false,
+		Secure:   false,
 		SameSite: http.SameSiteLaxMode,
-		MaxAge: 300,
+		MaxAge:   300,
 	}
 
 	b = make([]byte, 32)
@@ -55,16 +55,15 @@ func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	codeVerifier := base64.RawURLEncoding.EncodeToString(b)
-	
 
-	verifierCookie := &http.Cookie {
-		Name: "oauth_verifier",
-		Value: codeVerifier,
-		Path: "/",
+	verifierCookie := &http.Cookie{
+		Name:     "oauth_verifier",
+		Value:    codeVerifier,
+		Path:     "/",
 		HttpOnly: true,
-		Secure: false,
+		Secure:   false,
 		SameSite: http.SameSiteLaxMode,
-		MaxAge: 300,
+		MaxAge:   300,
 	}
 
 	sum := sha256.Sum256([]byte(codeVerifier))
@@ -80,7 +79,6 @@ func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 
 	http.Redirect(w, r, authURL, http.StatusTemporaryRedirect)
 }
-
 
 func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
@@ -116,12 +114,28 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// TODO: use the token to fetch the Google user, then create a session.
-	if _, err = h.GoogleOAuth.ExchangeCode(r.Context(), code, verifierCookie.Value); err != nil {
+	token, err := h.GoogleOAuth.ExchangeCode(r.Context(), code, verifierCookie.Value)
+	if err != nil {
 		slog.Error("google token exchange failed", "err", err)
 		http.Error(w, "Token exchange failed", http.StatusInternalServerError)
 		return
 	}
 
+	googleUser, err := h.GoogleOAuth.VerifyIDToken(r.Context(), token.IDToken)
+	if err != nil {
+		slog.Error("failed to verify id token", "err", err)
+		http.Error(w, "Failed to verify id token", http.StatusUnauthorized)
+		return
+	}
+
+	log.Print(googleUser.Sub)
+	log.Print(googleUser.Email)
+	log.Print(googleUser.EmailVerified)
+	log.Print(googleUser.Name)
+	log.Print(googleUser.Picture)
+
+
+	slog.Info("google oauth callback succeeded")
 	slog.Info("google oauth callback succeeded", "remote_addr", r.RemoteAddr)
 
 }

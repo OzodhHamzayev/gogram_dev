@@ -29,6 +29,10 @@ func (f *fakeGoogleOAuth) ExchangeCode(ctx context.Context, code, codeVerifier s
 	return nil, nil
 }
 
+func (f *fakeGoogleOAuth) VerifyIDToken(ctx context.Context, rawIDToken string) (*models.GoogleUser, error) {
+	return nil, nil
+}
+
 // doGoogleLogin runs GoogleLogin once and returns the response and the fake.
 func doGoogleLogin(t *testing.T) (*http.Response, *fakeGoogleOAuth) {
 	t.Helper()

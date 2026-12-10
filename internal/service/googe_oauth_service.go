@@ -11,6 +11,9 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"google.golang.org/api/option"
+	"google.golang.org/api/idtoken"
 )
 
 const googleTokenURL = "https://oauth2.googleapis.com/token"
@@ -96,4 +99,39 @@ func (g *GoogleOAuthService) client() *http.Client {
 		return g.HTTPClient
 	}
 	return defaultHTTPClient
+}
+
+
+
+func (g *GoogleOAuthService) VerifyIDToken(ctx context.Context, rawIDToken string) (*models.GoogleUser, error) {
+	if rawIDToken == "" {
+		return nil, errors.New("id_token is empty")
+	}
+
+	validator, err := idtoken.NewValidator(ctx, option.WithHTTPClient(g.client()))
+
+	payload, err := validator.Validate(ctx, rawIDToken, g.ClientID)
+	if err != nil {
+		return nil, fmt.Errorf("validate id_token: %w", err)
+	}
+
+	email, _ := payload.Claims["email"].(string)
+	emailVerified, _ := payload.Claims["email_verified"].(bool)
+	name, _ := payload.Claims["name"].(string)
+	picture, _ := payload.Claims["picture"].(string)
+
+	if payload.Subject == "" {
+		return nil, errors.New("id_token has no subject")
+	}
+	if !emailVerified {
+		return nil, errors.New("google email is not verified")
+	}
+
+	return &models.GoogleUser{
+		Sub:           payload.Subject,
+		Email:         email,
+		EmailVerified: emailVerified,
+		Name:          name,
+		Picture:       picture,
+	}, nil
 }
