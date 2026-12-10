@@ -126,7 +126,7 @@ func (g *GoogleOAuthService) VerifyIDToken(ctx context.Context, rawIDToken strin
 	if !emailVerified {
 		return nil, errors.New("google email is not verified")
 	}
-
+	fmt.Println("Dads")
 	return &models.GoogleUser{
 		Sub:           payload.Subject,
 		Email:         email,
