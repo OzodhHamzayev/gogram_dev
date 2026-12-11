@@ -30,9 +30,12 @@ type GoogleOAuthService struct {
 	HTTPClient *http.Client
 }
 
+
+
 func (g *GoogleOAuthService) AuthURL(
 	state string,
 	codeChallenge string,
+	selectAccount bool,
 ) string {
 	params := url.Values{}
 
@@ -43,6 +46,10 @@ func (g *GoogleOAuthService) AuthURL(
 	params.Add("state", state)
 	params.Add("code_challenge", codeChallenge)
 	params.Add("code_challenge_method", "S256")
+	// Without prompt, Google silently re-authorizes a user who is still signed in
+	// to Google and has consented before, so logout looks like it did nothing.
+	// select_account always shows the account chooser.
+	params.Add("prompt", "consent")
 
 	return "https://accounts.google.com/o/oauth2/v2/auth?" + params.Encode()
 }
@@ -109,6 +116,9 @@ func (g *GoogleOAuthService) VerifyIDToken(ctx context.Context, rawIDToken strin
 	}
 
 	validator, err := idtoken.NewValidator(ctx, option.WithHTTPClient(g.client()))
+	if err != nil {
+		return nil, fmt.Errorf("create id_token validator: %w", err)
+	}
 
 	payload, err := validator.Validate(ctx, rawIDToken, g.ClientID)
 	if err != nil {
@@ -126,7 +136,6 @@ func (g *GoogleOAuthService) VerifyIDToken(ctx context.Context, rawIDToken strin
 	if !emailVerified {
 		return nil, errors.New("google email is not verified")
 	}
-	fmt.Println("Dads")
 	return &models.GoogleUser{
 		Sub:           payload.Subject,
 		Email:         email,

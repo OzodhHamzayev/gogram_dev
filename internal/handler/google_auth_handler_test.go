@@ -15,11 +15,13 @@ type fakeGoogleOAuth struct {
 	authURL       string
 	gotState      string
 	gotChallenge  string
+	gotSelect     bool
 	authURLCalled int
 }
 
-func (f *fakeGoogleOAuth) AuthURL(state, codeChallenge string) string {
+func (f *fakeGoogleOAuth) AuthURL(state, codeChallenge string, selectAccount bool) string {
 	f.authURLCalled++
+	f.gotSelect = selectAccount
 	f.gotState = state
 	f.gotChallenge = codeChallenge
 	return f.authURL
@@ -167,5 +169,22 @@ func TestGoogleLogin_RedirectsToCallbackHost(t *testing.T) {
 	}
 	if fake.authURLCalled != 0 {
 		t.Errorf("AuthURL called before moving to the callback host")
+	}
+}
+
+func TestGoogleLogin_SelectAccountOnlyAfterLogout(t *testing.T) {
+	for _, loggedOut := range []bool{false, true} {
+		fake := &fakeGoogleOAuth{authURL: "https://accounts.google.com/o/oauth2/v2/auth?test=1"}
+		h := &Handler{GoogleOAuth: fake}
+
+		req := httptest.NewRequest(http.MethodGet, "/auth/google/login", nil)
+		if loggedOut {
+			req.AddCookie(&http.Cookie{Name: loggedOutCookieName, Value: "1"})
+		}
+		h.GoogleLogin(httptest.NewRecorder(), req)
+
+		if fake.gotSelect != loggedOut {
+			t.Errorf("logged_out cookie = %v: selectAccount = %v, want %v", loggedOut, fake.gotSelect, loggedOut)
+		}
 	}
 }

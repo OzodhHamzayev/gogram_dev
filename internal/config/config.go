@@ -30,6 +30,7 @@ type App struct {
 	Host            string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
+	FrontendURL     string
 }
 
 
@@ -78,6 +79,7 @@ func Load() (*Config, error) {
 			Host: Getenv("APP_HOST", "localhost"),
 			Port: Getenv("APP_PORT", "8080"),
 			ShutdownTimeout: timeout,
+			FrontendURL: Getenv("FRONTEND_URL", "http://127.0.0.1:5173"),
 		},
 		GoogleOauth: &GoogleOauth{
 			GoogleClientID: Getenv("GOOGLE_CLIENT_ID", ""),
