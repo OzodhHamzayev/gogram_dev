@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"gogram/internal/config"
 	"gogram/internal/handler"
+	"gogram/internal/middleware"
 	"gogram/internal/platform/postgres"
+	"gogram/internal/repository"
 	"gogram/internal/routes"
 	"gogram/internal/service"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -27,16 +30,19 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		RedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
 		ClientSecret: cfg.GoogleOauth.GoogleClientSecret,
 	}
-    h := &handler.Handler{
-        GoogleOAuth: googleService,
-        GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
-    }
+	h := &handler.Handler{
+		GoogleOAuth:       googleService,
+		Users:             repository.NewUserRepository(pool),
+		Sessions:          repository.NewSessionRepository(pool),
+		GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
+		FrontendURL:       cfg.App.FrontendURL,
+	}
 	mux := routes.SetupRoutes(h)
 	mux.HandleFunc("GET /health", healthHandler(pool))
 
 	srv := &http.Server{
 		Addr: cfg.App.Host + ":" +  cfg.App.Port,
-		Handler: mux,
+		Handler: middleware.CORS(frontendOrigin(cfg.App.FrontendURL), mux),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -55,6 +61,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	case err := <- errCh:
 		return fmt.Errorf("http server %w", err)
 	}
+
 	 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.App.ShutdownTimeout)
 	defer cancel()
@@ -64,4 +71,13 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	log.Info("server stopped gracefully")
 	return nil
+}
+
+// frontendOrigin "http://127.0.0.1:5173/app" dan "http://127.0.0.1:5173" ni oladi.
+func frontendOrigin(frontendURL string) string {
+	u, err := url.Parse(frontendURL)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
