@@ -38,6 +38,10 @@ func (g *GoogleOAuthService) AuthURL(
 	selectAccount bool,
 ) string {
 	params := url.Values{}
+	prompt := "consent"
+	if selectAccount {
+		prompt = "select_account"
+	}
 
 	params.Add("client_id", g.ClientID)
 	params.Add("redirect_uri", g.RedirectURL)
@@ -46,10 +50,7 @@ func (g *GoogleOAuthService) AuthURL(
 	params.Add("state", state)
 	params.Add("code_challenge", codeChallenge)
 	params.Add("code_challenge_method", "S256")
-	// Without prompt, Google silently re-authorizes a user who is still signed in
-	// to Google and has consented before, so logout looks like it did nothing.
-	// select_account always shows the account chooser.
-	params.Add("prompt", "consent")
+	params.Add("prompt", prompt)
 
 	return "https://accounts.google.com/o/oauth2/v2/auth?" + params.Encode()
 }

@@ -19,9 +19,9 @@ import (
 
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
-	pool, err := postgres.Connect(ctx)
+	pool, err := postgres.Connect(ctx, cfg)
 	if err != nil {
-		return err
+		return fmt.Errorf("connect postgres: %w", err)
 	}
 	defer pool.Close()
 

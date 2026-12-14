@@ -29,11 +29,6 @@ func run() error {
 		Level: cfg.App.LogLevel,
 	}))
 
-	logger.Debug("debug message")
-	logger.Info("server started")
-	logger.Warn("something unusual")
-	logger.Error("database connection failed")
-	
 	slog.SetDefault(logger)
 
 
