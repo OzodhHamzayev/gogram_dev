@@ -18,7 +18,6 @@ import (
 
 const googleTokenURL = "https://oauth2.googleapis.com/token"
 
-// defaultHTTPClient has a timeout so a slow Google response can't hang the request.
 var defaultHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 type GoogleOAuthService struct {
@@ -26,7 +25,6 @@ type GoogleOAuthService struct {
 	RedirectURL  string
 	ClientSecret string
 
-	// HTTPClient is optional; nil means defaultHTTPClient.
 	HTTPClient *http.Client
 }
 

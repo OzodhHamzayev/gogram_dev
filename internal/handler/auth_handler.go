@@ -11,13 +11,11 @@ import (
 	"time"
 )
 
-// UserStore — foydalanuvchilar (repository.UserRepository bajaradi).
 type UserStore interface {
 	FindOrCreateGoogleUser(ctx context.Context, gu *models.GoogleUser) (int, error)
 	GetByID(ctx context.Context, id int) (*models.User, error)
 }
 
-// SessionStore — login sessionlari (repository.SessionRepository bajaradi).
 type SessionStore interface {
 	Create(ctx context.Context, subscriberID int, tokenHash []byte, userAgent, ip string, expiresAt time.Time) error
 	FindByTokenHash(ctx context.Context, tokenHash []byte) (int, error)
@@ -29,15 +27,11 @@ type Handler struct {
 	Users       UserStore
 	Sessions    SessionStore
 
-	// GoogleRedirectURL is the OAuth callback URL. GoogleLogin uses its host so
-	// the oauth cookies are set on the same host Google redirects back to.
 	GoogleRedirectURL string
 
-	// FrontendURL — muvaffaqiyatli logindan keyin foydalanuvchi shu yerga yuboriladi.
 	FrontendURL string
 }
 
-// userResponse — frontend kontraktidagi User shakli (id string bo'ladi).
 type userResponse struct {
 	ID          string `json:"id"`
 	DisplayName string `json:"displayName"`
@@ -45,7 +39,6 @@ type userResponse struct {
 	AvatarURL   string `json:"avatarUrl,omitempty"`
 }
 
-// Me — GET /api/auth/me: joriy foydalanuvchi yoki 401.
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	subscriberID, ok := h.currentSubscriber(w, r)
 	if !ok {
@@ -75,7 +68,6 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Logout — POST /api/auth/logout: sessionni bekor qiladi, cookie'ni o'chiradi, 204.
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(SessionCookieName); err == nil && c.Value != "" {
 		if err := h.Sessions.Revoke(r.Context(), hashToken(c.Value)); err != nil {
@@ -85,7 +77,6 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	clearCookie(w, SessionCookieName)
-	// Keyingi Google login'da akkaunt tanlash oynasi chiqsin.
 	http.SetCookie(w, &http.Cookie{
 		Name:     loggedOutCookieName,
 		Value:    "1",
@@ -98,7 +89,6 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// currentSubscriber session cookie'sini tekshiradi. Yaroqsiz bo'lsa 401 yozib, false qaytaradi.
 func (h *Handler) currentSubscriber(w http.ResponseWriter, r *http.Request) (int, bool) {
 	c, err := r.Cookie(SessionCookieName)
 	if err != nil || c.Value == "" {
@@ -126,7 +116,6 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// writeError frontend kontraktidagi { code, message } shaklida xato yozadi.
 func writeError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]string{"code": code, "message": message})
 }

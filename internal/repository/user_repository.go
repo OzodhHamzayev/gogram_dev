@@ -13,7 +13,6 @@ import (
 
 var ErrEmailNotVerified = errors.New("google email not verified")
 
-// UserRepository — subscriber va oauth_accounts jadvallari bilan ishlaydi.
 type UserRepository struct {
 	db *pgxpool.Pool
 }
@@ -83,8 +82,6 @@ func (r *UserRepository) FindOrCreateGoogleUser(ctx context.Context, gu *models.
 	return id, nil
 }
 
-// GetByID subscriber'ni id bo'yicha qaytaradi. Topilmasa models.ErrNotFound.
-// NULL bo'lishi mumkin bo'lgan ustunlar COALESCE bilan "" ga aylantiriladi.
 func (r *UserRepository) GetByID(ctx context.Context, id int) (*models.User, error) {
 	var u models.User
 	err := r.db.QueryRow(ctx,
