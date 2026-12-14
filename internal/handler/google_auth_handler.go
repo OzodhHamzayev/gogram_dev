@@ -23,8 +23,6 @@ const (
 	returnToCookieName = "oauth_return_to"
 	oauthCookieMaxAge  = 300 // 5 daqiqa
 
-	// loggedOutCookieName is set by Logout. While it is present, the next Google
-	// login shows the account chooser instead of signing in silently.
 	loggedOutCookieName = "logged_out"
 )
 
@@ -38,9 +36,6 @@ type GoogleOAuthService interface {
 func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	slog.Debug("google login started", "remote_addr", r.RemoteAddr)
 
-	// Cookies are per host: localhost and 127.0.0.1 are different sites. If the
-	// login was opened on another host than the callback, move to the callback's
-	// host first, otherwise the oauth_state cookie is missing on the callback.
 	if cb, err := url.Parse(h.GoogleRedirectURL); err == nil && cb.Host != "" && r.Host != cb.Host {
 		target := cb.Scheme + "://" + cb.Host + r.URL.RequestURI()
 		slog.Debug("redirecting login to callback host", "from", r.Host, "to", cb.Host)
@@ -59,8 +54,6 @@ func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, authURL, http.StatusTemporaryRedirect)
 }
 
-// GoogleStart — POST /api/auth/google/start (frontend kontrakti).
-// Body: { "returnTo": "/chats" }. Javob: { "authorizationUrl": "https://accounts.google.com/..." }.
 func (h *Handler) GoogleStart(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ReturnTo string `json:"returnTo"`
@@ -70,8 +63,6 @@ func (h *Handler) GoogleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// OAuth cookie'lari shu so'rov kelgan hostga yoziladi. Callback boshqa hostda
-	// bo'lsa (localhost va 127.0.0.1), callback'da cookie topilmaydi.
 	if cb, err := url.Parse(h.GoogleRedirectURL); err == nil && cb.Host != "" && r.Host != cb.Host {
 		slog.Error("api host differs from google callback host", "api_host", r.Host, "callback_host", cb.Host)
 		writeError(w, http.StatusInternalServerError, "OAUTH_MISCONFIGURED",
@@ -89,9 +80,6 @@ func (h *Handler) GoogleStart(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"authorizationUrl": authURL})
 }
 
-// beginGoogleOAuth state, PKCE verifier va returnTo cookie'larini o'rnatadi
-// va Google'ning avtorizatsiya URL'ini qaytaradi. Foydalanuvchi logout qilgan
-// bo'lsa (logged_out cookie), Google akkaunt tanlash oynasini ko'rsatadi.
 func (h *Handler) beginGoogleOAuth(w http.ResponseWriter, r *http.Request, returnTo string) (string, error) {
 	state, err := randomToken()
 	if err != nil {
@@ -153,7 +141,6 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Cookie'lar bir martalik: ishlatildi, endi o'chiramiz.
 	clearCookie(w, "oauth_state")
 	clearCookie(w, "oauth_verifier")
 	clearCookie(w, returnToCookieName)
@@ -212,9 +199,6 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, strings.TrimRight(h.FrontendURL, "/")+returnTo, http.StatusFound)
 }
 
-// safeReturnPath faqat shu ilovaning ichidagi yo'lni qabul qiladi ("/chats").
-// "//evil.com" yoki "https://evil.com" kabi tashqi manzillar "/" ga aylanadi
-// (open redirect himoyasi).
 func safeReturnPath(p string) string {
 	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "\\\r\n") {
 		return "/"

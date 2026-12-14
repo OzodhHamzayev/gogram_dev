@@ -73,7 +73,6 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	return nil
 }
 
-// frontendOrigin "http://127.0.0.1:5173/app" dan "http://127.0.0.1:5173" ni oladi.
 func frontendOrigin(frontendURL string) string {
 	u, err := url.Parse(frontendURL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
