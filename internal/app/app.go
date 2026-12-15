@@ -36,6 +36,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		Sessions:          repository.NewSessionRepository(pool),
 		GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
 		FrontendURL:       cfg.App.FrontendURL,
+		CookieSecure:      cfg.Cookie.Secure,
 	}
 	mux := routes.SetupRoutes(h)
 	mux.HandleFunc("GET /health", healthHandler(pool))
