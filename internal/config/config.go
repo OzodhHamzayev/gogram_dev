@@ -6,6 +6,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -15,6 +16,7 @@ type Config struct {
 	DB  		*DB
 	App 		*App
 	GoogleOauth *GoogleOauth
+	Cookie *Cookie
 }
 
 type DB struct {
@@ -31,13 +33,17 @@ type App struct {
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
 	FrontendURL     string
+	Env string
 }
-
 
 type GoogleOauth struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	GoogleRedirectURL  string
+}
+
+type Cookie struct {
+	Secure bool
 }
 
 func LoadEnv() {
@@ -48,6 +54,7 @@ func LoadEnv() {
 }
 
 func Load() (*Config, error) {
+
 	var errs []error
 	var level slog.Level
 
@@ -65,6 +72,21 @@ func Load() (*Config, error) {
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
+	env := Getenv("APP_ENV", "development")
+
+	secure := env == "production"
+	if v, ok := os.LookupEnv("COOKIE_SECURE"); ok && v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("invalid COOKIE_SECURE: %w", err))
+		} else {
+			secure = b
+		}
+	}
+
+	if env == "production" && !secure {
+		errs = append(errs, errors.New("COOKIE_SECURE must be true when APP_ENV=production"))
+	}
 
 	cfg := &Config{
 		DB: &DB{
@@ -76,6 +98,8 @@ func Load() (*Config, error) {
 		},
 		App: &App{
 			Name: Getenv("APP_NAME", "GoGram"),
+			Env: env,
+			LogLevel: level,
 			Host: Getenv("APP_HOST", "localhost"),
 			Port: Getenv("APP_PORT", "8080"),
 			ShutdownTimeout: timeout,
@@ -86,10 +110,13 @@ func Load() (*Config, error) {
 			GoogleClientSecret: Getenv("GOOGLE_CLIENT_SECRET", ""),
 			GoogleRedirectURL: Getenv("GOOGLE_REDIRECT_URL","http://127.0.0.1:8080/auth/google/callback"),
 		},
+		Cookie: &Cookie{
+			Secure: secure,
+		},
 	}
 
 	if  err := errors.Join(errs...); err != nil {
-		return &Config{}, err
+		return nil, err
 	}
 
 	return cfg, nil

@@ -92,9 +92,9 @@ func (h *Handler) beginGoogleOAuth(w http.ResponseWriter, r *http.Request, retur
 	sum := sha256.Sum256([]byte(codeVerifier))
 	codeChallenge := base64.RawURLEncoding.EncodeToString(sum[:])
 
-	setOAuthCookie(w, "oauth_state", state)
-	setOAuthCookie(w, "oauth_verifier", codeVerifier)
-	setOAuthCookie(w, returnToCookieName, url.QueryEscape(returnTo))
+	h.setCookie(w, "oauth_state", state, oauthCookieMaxAge)
+	h.setCookie(w, "oauth_verifier", codeVerifier, oauthCookieMaxAge)
+	h.setCookie(w, returnToCookieName, url.QueryEscape(returnTo), oauthCookieMaxAge)
 
 	_, err = r.Cookie(loggedOutCookieName)
 	selectAccount := err == nil
@@ -141,9 +141,9 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	clearCookie(w, "oauth_state")
-	clearCookie(w, "oauth_verifier")
-	clearCookie(w, returnToCookieName)
+	h.clearCookie(w, "oauth_state")
+	h.clearCookie(w, "oauth_verifier")
+	h.clearCookie(w, returnToCookieName)
 
 	token, err := h.GoogleOAuth.ExchangeCode(r.Context(), code, verifierCookie.Value)
 	if err != nil {
@@ -182,21 +182,24 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     SessionCookieName,
-		Value:    sessionToken,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   false, // TODO: productionda (HTTPS) true bo'lishi kerak
-		SameSite: http.SameSiteLaxMode,
-		Expires:  expiresAt,
-	})
-
-	clearCookie(w, loggedOutCookieName)
+	h.setCookie(w, SessionCookieName, sessionToken, int(sessionTTL.Seconds()))
+	h.clearCookie(w, loggedOutCookieName)
 
 	slog.Info("google oauth login succeeded", "subscriber_id", subscriberID, "remote_addr", r.RemoteAddr)
 
 	http.Redirect(w, r, strings.TrimRight(h.FrontendURL, "/")+returnTo, http.StatusFound)
+}
+
+func (h *Handler) setCookie(w http.ResponseWriter, name, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name: name,
+		Value: value,
+		Path: "/",
+		HttpOnly: true,
+		Secure: h.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge: maxAge,
+	})
 }
 
 func safeReturnPath(p string) string {
@@ -219,29 +222,10 @@ func hashToken(token string) []byte {
 	return sum[:]
 }
 
-func setOAuthCookie(w http.ResponseWriter, name, value string) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     name,
-		Value:    value,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   false,
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   oauthCookieMaxAge,
-	})
+func (h *Handler) clearCookie(w http.ResponseWriter, name string) {
+	h.setCookie(w, name, "", -1)
 }
 
-func clearCookie(w http.ResponseWriter, name string) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     name,
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		MaxAge:   -1,
-	})
-}
-
-// clientIP r.RemoteAddr ("ip:port") dan IP qismini oladi; bo'lmasa "".
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

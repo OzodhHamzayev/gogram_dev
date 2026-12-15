@@ -30,6 +30,7 @@ type Handler struct {
 	GoogleRedirectURL string
 
 	FrontendURL string
+	CookieSecure bool
 }
 
 type userResponse struct {
@@ -76,16 +77,8 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	clearCookie(w, SessionCookieName)
-	http.SetCookie(w, &http.Cookie{
-		Name:     loggedOutCookieName,
-		Value:    "1",
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   false, // TODO: productionda (HTTPS) true bo'lishi kerak
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(sessionTTL.Seconds()),
-	})
+	h.clearCookie(w, SessionCookieName)
+	h.setCookie(w, loggedOutCookieName, "1", int(sessionTTL.Seconds()))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -98,7 +91,7 @@ func (h *Handler) currentSubscriber(w http.ResponseWriter, r *http.Request) (int
 
 	subscriberID, err := h.Sessions.FindByTokenHash(r.Context(), hashToken(c.Value))
 	if errors.Is(err, models.ErrNotFound) {
-		clearCookie(w, SessionCookieName)
+		h.clearCookie(w, SessionCookieName)
 		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Session expired.")
 		return 0, false
 	}
