@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// fakeGoogleOAuth records the arguments GoogleLogin passes to AuthURL.
 type fakeGoogleOAuth struct {
 	authURL       string
 	gotState      string
@@ -35,7 +34,6 @@ func (f *fakeGoogleOAuth) VerifyIDToken(ctx context.Context, rawIDToken string) 
 	return nil, nil
 }
 
-// doGoogleLogin runs GoogleLogin once and returns the response and the fake.
 func doGoogleLogin(t *testing.T) (*http.Response, *fakeGoogleOAuth) {
 	t.Helper()
 
