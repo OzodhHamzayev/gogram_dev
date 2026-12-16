@@ -94,7 +94,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id int) (*models.User, err
 		return nil, models.ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("get subscriber: %w", err)
+		return nil, fmt.Errorf("get subscriberr: %w", err)
 	}
 	return &u, nil
 
