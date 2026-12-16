@@ -29,15 +29,17 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		RedirectURL:  cfg.GoogleOauth.GoogleRedirectURL,
 		ClientSecret: cfg.GoogleOauth.GoogleClientSecret,
 	}
+	sessions := repository.NewSessionRepository(pool)
 	h := &handler.Handler{
 		GoogleOAuth:       googleService,
 		Users:             repository.NewUserRepository(pool),
-		Sessions:          repository.NewSessionRepository(pool),
+		Sessions:          sessions,
 		GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
 		FrontendURL:       cfg.App.FrontendURL,
 		CookieSecure:      cfg.Cookie.Secure,
 	}
-	mux := routes.SetupRoutes(h)
+	auth := middleware.RequireAuth(sessions, h.ClearSessionCookie)
+	mux := routes.SetupRoutes(h, auth)
 	mux.HandleFunc("GET /health", healthHandler(pool))
 
 	srv := &http.Server{

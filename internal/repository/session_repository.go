@@ -34,23 +34,24 @@ func (r *SessionRepository) Create(ctx context.Context, subscriberID int, tokenH
 	return nil
 }
 
-func (r *SessionRepository) FindByTokenHash(ctx context.Context, tokenHash []byte) (int, error) {
+func (r *SessionRepository) FindByTokenHash(ctx context.Context, tokenHash []byte) (int64, int, error) {
+	var sessionID int64
 	var subscriberID int
 	err := r.db.QueryRow(ctx,
-		`SELECT subscriber_id
+		`SELECT id, subscriber_id
 		   FROM sessions
 		  WHERE token_hash = $1
 		    AND revoked_at IS NULL
 		    AND expires_at > NOW()`,
 		tokenHash,
-	).Scan(&subscriberID)
+	).Scan(&sessionID, &subscriberID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, ErrSessionNotFound
+		return 0, 0, ErrSessionNotFound
 	}
 	if err != nil {
-		return 0, fmt.Errorf("find session: %w", err)
+		return 0, 0, fmt.Errorf("find session: %w", err)
 	}
-	return subscriberID, nil
+	return sessionID, subscriberID, nil
 }
 
 func (r *SessionRepository) Revoke(ctx context.Context, tokenHash []byte) error {

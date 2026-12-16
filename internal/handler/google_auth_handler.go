@@ -5,8 +5,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
+	"gogram/internal/middleware"
 	"gogram/internal/models"
 	"log/slog"
 	"net"
@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	SessionCookieName = "session"
 	sessionTTL        = 30 * 24 * time.Hour
 
 	returnToCookieName = "oauth_return_to"
@@ -46,7 +45,7 @@ func (h *Handler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	authURL, err := h.beginGoogleOAuth(w, r, "/")
 	if err != nil {
 		slog.Error("failed to start google oauth", "err", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
 		return
 	}
 
@@ -58,8 +57,7 @@ func (h *Handler) GoogleStart(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ReturnTo string `json:"returnTo"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "INVALID_REQUEST", "Invalid JSON body.")
+	if err := decodeJSON(w, r, &body); err != nil {
 		return
 	}
 
@@ -111,26 +109,26 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	stateCookie, err := r.Cookie("oauth_state")
 	if err != nil {
 		slog.Warn("oauth state cookie missing", "err", err, "remote_addr", r.RemoteAddr)
-		http.Error(w, "OAuth session expired or missing, please log in again", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "OAUTH_SESSION_EXPIRED", "OAuth session expired or missing, please log in again.")
 		return
 	}
 
 	verifierCookie, err := r.Cookie("oauth_verifier")
 	if err != nil {
 		slog.Warn("oauth verifier cookie missing", "err", err, "remote_addr", r.RemoteAddr)
-		http.Error(w, "OAuth session expired or missing, please log in again", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "OAUTH_SESSION_EXPIRED", "OAuth session expired or missing, please log in again.")
 		return
 	}
 
 	if code == "" || state == "" {
 		slog.Warn("oauth callback missing code or state", "remote_addr", r.RemoteAddr)
-		http.Error(w, "Missing code or state", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "INVALID_REQUEST", "Missing code or state.")
 		return
 	}
 
 	if state != stateCookie.Value {
 		slog.Warn("oauth state mismatch", "remote_addr", r.RemoteAddr)
-		http.Error(w, "Invalid OAuth state", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "INVALID_STATE", "Invalid OAuth state.")
 		return
 	}
 
@@ -148,21 +146,21 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	token, err := h.GoogleOAuth.ExchangeCode(r.Context(), code, verifierCookie.Value)
 	if err != nil {
 		slog.Error("google token exchange failed", "err", err)
-		http.Error(w, "Token exchange failed", http.StatusInternalServerError)
+		writeError(w, http.StatusBadGateway, "OAUTH_EXCHANGE_FAILED", "Token exchange failed.")
 		return
 	}
 
 	googleUser, err := h.GoogleOAuth.VerifyIDToken(r.Context(), token.IDToken)
 	if err != nil {
 		slog.Error("failed to verify id token", "err", err)
-		http.Error(w, "Failed to verify id token", http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Failed to verify id token.")
 		return
 	}
 
 	subscriberID, err := h.Users.FindOrCreateGoogleUser(r.Context(), googleUser)
 	if err != nil {
 		slog.Error("find or create google user failed", "err", err)
-		http.Error(w, "Login failed", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "Login failed.")
 		return
 	}
 
@@ -171,18 +169,18 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	sessionToken, err := randomToken()
 	if err != nil {
 		slog.Error("failed to generate session token", "err", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
 		return
 	}
 	expiresAt := time.Now().Add(sessionTTL)
 
-	if err := h.Sessions.Create(r.Context(), subscriberID, hashToken(sessionToken), r.UserAgent(), clientIP(r), expiresAt); err != nil {
+	if err := h.Sessions.Create(r.Context(), subscriberID, middleware.HashToken(sessionToken), r.UserAgent(), clientIP(r), expiresAt); err != nil {
 		slog.Error("failed to create session", "err", err)
-		http.Error(w, "Login failed", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "INTERNAL", "Login failed.")
 		return
 	}
 
-	h.setCookie(w, SessionCookieName, sessionToken, int(sessionTTL.Seconds()))
+	h.setCookie(w, middleware.SessionCookieName, sessionToken, int(sessionTTL.Seconds()))
 	h.clearCookie(w, loggedOutCookieName)
 
 	slog.Info("google oauth login succeeded", "subscriber_id", subscriberID, "remote_addr", r.RemoteAddr)
@@ -215,11 +213,6 @@ func randomToken() (string, error) {
 		return "", errors.New("generate random token: " + err.Error())
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-func hashToken(token string) []byte {
-	sum := sha256.Sum256([]byte(token))
-	return sum[:]
 }
 
 func (h *Handler) clearCookie(w http.ResponseWriter, name string) {

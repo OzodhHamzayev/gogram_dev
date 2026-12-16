@@ -2,8 +2,8 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"gogram/internal/middleware"
 	"gogram/internal/models"
 	"log/slog"
 	"net/http"
@@ -18,7 +18,7 @@ type UserStore interface {
 
 type SessionStore interface {
 	Create(ctx context.Context, subscriberID int, tokenHash []byte, userAgent, ip string, expiresAt time.Time) error
-	FindByTokenHash(ctx context.Context, tokenHash []byte) (int, error)
+	FindByTokenHash(ctx context.Context, tokenHash []byte) (int64, int, error)
 	Revoke(ctx context.Context, tokenHash []byte) error
 }
 
@@ -29,7 +29,7 @@ type Handler struct {
 
 	GoogleRedirectURL string
 
-	FrontendURL string
+	FrontendURL  string
 	CookieSecure bool
 }
 
@@ -41,8 +41,9 @@ type userResponse struct {
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
-	subscriberID, ok := h.currentSubscriber(w, r)
+	subscriberID, ok := middleware.SubscriberID(r.Context())
 	if !ok {
+		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
 		return
 	}
 
@@ -70,45 +71,19 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(SessionCookieName); err == nil && c.Value != "" {
-		if err := h.Sessions.Revoke(r.Context(), hashToken(c.Value)); err != nil {
+	if c, err := r.Cookie(middleware.SessionCookieName); err == nil && c.Value != "" {
+		if err := h.Sessions.Revoke(r.Context(), middleware.HashToken(c.Value)); err != nil {
 			slog.Error("revoke session failed", "err", err)
 			writeError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
 			return
 		}
 	}
-	h.clearCookie(w, SessionCookieName)
+	h.ClearSessionCookie(w)
 	h.setCookie(w, loggedOutCookieName, "1", int(sessionTTL.Seconds()))
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handler) currentSubscriber(w http.ResponseWriter, r *http.Request) (int, bool) {
-	c, err := r.Cookie(SessionCookieName)
-	if err != nil || c.Value == "" {
-		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
-		return 0, false
-	}
-
-	subscriberID, err := h.Sessions.FindByTokenHash(r.Context(), hashToken(c.Value))
-	if errors.Is(err, models.ErrNotFound) {
-		h.clearCookie(w, SessionCookieName)
-		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Session expired.")
-		return 0, false
-	}
-	if err != nil {
-		slog.Error("session lookup failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
-		return 0, false
-	}
-	return subscriberID, true
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-func writeError(w http.ResponseWriter, status int, code, message string) {
-	writeJSON(w, status, map[string]string{"code": code, "message": message})
+// ClearSessionCookie session cookie'ni o'chiradi (RequireAuth middleware ham ishlatadi).
+func (h *Handler) ClearSessionCookie(w http.ResponseWriter) {
+	h.clearCookie(w, middleware.SessionCookieName)
 }

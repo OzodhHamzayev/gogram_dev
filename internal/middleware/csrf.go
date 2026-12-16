@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/url"
 )
@@ -20,7 +19,7 @@ func RequireSameOrigin(frontendURL string) func(http.Handler) http.Handler {
 
 			origin := requestOrigin(r)
 			if origin == "" || origin == "null" || origin != allowed {
-				forbidden(w)
+				writeError(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "Request origin is not allowed.")
 				return
 			}
 
@@ -42,13 +41,4 @@ func requestOrigin(r *http.Request) string {
 		return o
 	}
 	return originOf(r.Header.Get("Referer"))
-}
-
-func forbidden(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusForbidden)
-	_ = json.NewEncoder(w).Encode(map[string]string{
-		"code":    "FORBIDDEN_ORIGIN",
-		"message": "Request origin is not allowed.",
-	})
 }
