@@ -42,7 +42,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              cfg.App.Host + ":" + cfg.App.Port,
-		Handler:           middleware.CORS(frontendOrigin(cfg.App.FrontendURL), mux),
+		Handler:           middleware.CORS(frontendOrigin(cfg.App.FrontendURL), middleware.RequireSameOrigin(cfg.App.FrontendURL)(mux)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
