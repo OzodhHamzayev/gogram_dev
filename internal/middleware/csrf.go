@@ -1,12 +1,12 @@
 package middleware
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 )
 
-// RequireSameOrigin POST/PUT/PATCH/DELETE so'rovlarida Origin (bo'lmasa Referer)
-// frontendURL bilan bir xil ekanini tekshiradi. GET/HEAD/OPTIONS tekshirilmaydi.
+
 func RequireSameOrigin(frontendURL string) func(http.Handler) http.Handler {
 	allowed := originOf(frontendURL)
 	return func(next http.Handler) http.Handler {
@@ -16,13 +16,12 @@ func RequireSameOrigin(frontendURL string) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-
 			origin := requestOrigin(r)
-			if origin == "" || origin == "null" || origin != allowed {
-				writeError(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "Request origin is not allowed.")
+
+			if origin != allowed {
+				forbidden(w)
 				return
 			}
-
 			next.ServeHTTP(w, r)
 		})
 	}
@@ -37,8 +36,25 @@ func originOf(raw string) string {
 }
 
 func requestOrigin(r *http.Request) string {
-	if o := r.Header.Get("Origin"); o != "" {
-		return o
+	if r.Header.Get("Origin") != "" {
+		originOf(r.Header.Get("Referer"))
 	}
-	return originOf(r.Header.Get("Referer"))
+	return r.Header.Get("Origin")
 }
+
+func forbidden(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusForbidden)
+	json.NewEncoder(w).Encode(map[string]string {
+		"code": "FORBIDDEN_ORIGIN",
+		"message": "request origin is not allowed",
+	})
+}
+
+
+
+
+
+
+
+
