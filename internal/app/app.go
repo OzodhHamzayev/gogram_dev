@@ -16,7 +16,6 @@ import (
 	"time"
 )
 
-
 func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	pool, err := postgres.Connect(ctx, cfg)
@@ -26,8 +25,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	defer pool.Close()
 
 	googleService := &service.GoogleOAuthService{
-		ClientID: cfg.GoogleOauth.GoogleClientID,
-		RedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
+		ClientID:     cfg.GoogleOauth.GoogleClientID,
+		RedirectURL:  cfg.GoogleOauth.GoogleRedirectURL,
 		ClientSecret: cfg.GoogleOauth.GoogleClientSecret,
 	}
 	h := &handler.Handler{
@@ -42,8 +41,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	mux.HandleFunc("GET /health", healthHandler(pool))
 
 	srv := &http.Server{
-		Addr: cfg.App.Host + ":" +  cfg.App.Port,
-		Handler: middleware.CORS(frontendOrigin(cfg.App.FrontendURL), mux),
+		Addr:              cfg.App.Host + ":" + cfg.App.Port,
+		Handler:           middleware.CORS(frontendOrigin(cfg.App.FrontendURL), mux),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -57,16 +56,15 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}()
 
 	select {
-	case <- ctx.Done():
+	case <-ctx.Done():
 		log.Info("shutdown signal received")
-	case err := <- errCh:
+	case err := <-errCh:
 		return fmt.Errorf("http server %w", err)
 	}
 
-	 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.App.ShutdownTimeout)
 	defer cancel()
-	
+
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("graceful shutdown: %w", err)
 	}
