@@ -8,6 +8,7 @@ import (
 
 	"gogram/internal/middleware"
 	"gogram/internal/platform/httpx"
+	"gogram/internal/platform/useragent"
 )
 
 type sessionResponse struct {
@@ -37,7 +38,7 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 
 		resp = append(resp, sessionResponse{
 			ID:           strconv.FormatInt(s.ID, 10),
-			Device:       deviceName(s.UserAgent),
+			Device:       useragent.Device(s.UserAgent),
 			LastActivity: s.LastSeenAt.UTC().Format(time.RFC3339),
 			Current:      s.ID == currentID,
 		})

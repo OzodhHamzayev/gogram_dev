@@ -1,8 +1,8 @@
-package auth
+package useragent
 
 import "testing"
 
-func TestDeviceName(t *testing.T) {
+func TestDevice(t *testing.T) {
 	tests := []struct {
 		name string
 		ua   string
@@ -22,8 +22,8 @@ func TestDeviceName(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := deviceName(tt.ua); got != tt.want {
-				t.Errorf("deviceName() = %q, want %q", got, tt.want)
+			if got := Device(tt.ua); got != tt.want {
+				t.Errorf("Device() = %q, want %q", got, tt.want)
 			}
 		})
 	}
