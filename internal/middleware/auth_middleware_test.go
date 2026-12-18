@@ -19,12 +19,19 @@ type fakeSessions struct {
 	err          error
 	gotHash      []byte
 	calls        int
+	touched      []int64 // [Claude] TouchLastSeen chaqirilgan sessionID'lar
 }
 
 func (f *fakeSessions) FindByTokenHash(_ context.Context, h []byte) (int64, int, error) {
 	f.calls++
 	f.gotHash = h
 	return f.sessionID, f.subscriberID, f.err
+}
+
+// [Claude] SessionFinder'ga TouchLastSeen qo'shilgani uchun fake ham uni implement qiladi.
+func (f *fakeSessions) TouchLastSeen(_ context.Context, sessionID int64) error {
+	f.touched = append(f.touched, sessionID)
+	return nil
 }
 
 type authResult struct {
@@ -129,6 +136,10 @@ func TestRequireAuthValidSession(t *testing.T) {
 	}
 	if res.cleared {
 		t.Fatal("cookie cleared for valid session")
+	}
+	// [Claude] faol sessiyada last_seen yangilanishi kerak.
+	if len(store.touched) != 1 || store.touched[0] != 77 {
+		t.Fatalf("TouchLastSeen calls = %v, want [77]", store.touched)
 	}
 }
 

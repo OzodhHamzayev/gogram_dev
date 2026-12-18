@@ -22,7 +22,6 @@ func NewOAuthRepository(db *pgxpool.Pool) *OAuthRepository {
 func (r *OAuthRepository) FindOrCreateGoogleUser(ctx context.Context, gu *GoogleUser) (int, error) {
 	var id int
 
-	// 1. QIDIRISH: bu Google akkaunt oldin bog'langanmi?
 	err := r.db.QueryRow(ctx,
 		`SELECT subscriber_id
 		   FROM oauth_accounts
@@ -43,7 +42,6 @@ func (r *OAuthRepository) FindOrCreateGoogleUser(ctx context.Context, gu *Google
 		return 0, fmt.Errorf("find oauth account: %w", err)
 	}
 
-	// 2. TOPILMADI: yangi foydalanuvchi yaratamiz
 	if !gu.EmailVerified {
 		return 0, ErrEmailNotVerified
 	}

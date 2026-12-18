@@ -15,5 +15,8 @@ func SetupRoutes(h *auth.Handler, requireAuth func(http.Handler) http.Handler) *
 	mux.Handle("GET /api/auth/me", requireAuth(http.HandlerFunc(h.Me)))
 	mux.HandleFunc("POST /api/auth/logout", h.Logout)
 
+	mux.Handle("GET /api/sessions", requireAuth(http.HandlerFunc(h.ListSessions)))
+	mux.Handle("DELETE /api/sessions/{id}", requireAuth(http.HandlerFunc(h.EndSession)))
+
 	return mux
 }
