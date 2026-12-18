@@ -75,3 +75,4 @@ func SessionID(ctx context.Context) (int64, bool) {
 	id, ok := ctx.Value(sessionKey).(int64)
 	return id, ok
 }
+
