@@ -65,3 +65,63 @@ func (r *SessionRepository) Revoke(ctx context.Context, tokenHash []byte) error 
 	}
 	return nil
 }
+
+func (r *SessionRepository) ListActive(ctx context.Context, subscriberID int) ([]Session, error) {
+	rows, err := r.db.Query(ctx,
+		`SELECT id,
+		        COALESCE(user_agent, ''),
+		        COALESCE(host(ip), ''),
+		        created_at,
+		        last_seen_at
+		   FROM sessions
+		  WHERE subscriber_id = $1
+		    AND revoked_at IS NULL
+		    AND expires_at > NOW()
+		  ORDER BY last_seen_at DESC`,
+		subscriberID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list active sessions: %w", err)
+	}
+	defer rows.Close()
+
+	sessions := []Session{}
+	for rows.Next() {
+		var s Session
+		if err := rows.Scan(&s.ID, &s.UserAgent, &s.IP, &s.CreatedAt, &s.LastSeenAt); err != nil {
+			return nil, fmt.Errorf("scan session: %w", err)
+		}
+		sessions = append(sessions, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate sessions: %w", err)
+	}
+	return sessions, nil
+}
+
+func (r *SessionRepository) RevokeOwned(ctx context.Context, id int64, subscriberID int) (bool, error) {
+	tag, err := r.db.Exec(ctx,
+		`UPDATE sessions SET revoked_at = NOW()
+		  WHERE id = $1
+		    AND subscriber_id = $2
+		    AND revoked_at IS NULL`,
+		id, subscriberID,
+	)
+	if err != nil {
+		return false, fmt.Errorf("revoke owned session: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+func (r *SessionRepository) TouchLastSeen(ctx context.Context, id int64) error {
+	_, err := r.db.Exec(ctx,
+		`UPDATE sessions SET last_seen_at = NOW()
+		  WHERE id = $1
+		    AND last_seen_at < NOW() - INTERVAL '1 minute'`,
+		id,
+	)
+	if err != nil {
+		return fmt.Errorf("touch session last_seen: %w", err)
+	}
+	return nil
+}

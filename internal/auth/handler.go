@@ -25,6 +25,8 @@ type SessionStore interface {
 	Create(ctx context.Context, subscriberID int, tokenHash []byte, userAgent, ip string, expiresAt time.Time) error
 	FindByTokenHash(ctx context.Context, tokenHash []byte) (int64, int, error)
 	Revoke(ctx context.Context, tokenHash []byte) error
+	ListActive(ctx context.Context, subscriberID int) ([]Session, error)
+	RevokeOwned(ctx context.Context, id int64, subscriberID int) (bool, error)
 }
 
 type Handler struct {
