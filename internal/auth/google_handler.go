@@ -164,8 +164,6 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Session token: 32 tasodifiy bayt. Cookie'ga tokenning o'zi,
-	// bazaga esa faqat SHA256 hash'i yoziladi.
 	sessionToken, err := randomToken()
 	if err != nil {
 		slog.Error("failed to generate session token", "err", err)
