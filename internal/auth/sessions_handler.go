@@ -61,7 +61,7 @@ func (h *Handler) EndSession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if id == currentID {
-		httpx.WriteError(w, http.StatusConflict, "CURRENT_SESSION", "Use logout to end the current session.")
+		httpx.WriteError(w, http.StatusConflict, "SESSION_CURRENT", "Use logout to end the current session.")
 		return
 	}
 
