@@ -36,13 +36,10 @@ func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
 
 	resp := make([]sessionResponse, 0, len(sessions))
 	for _, s := range sessions {
-		device := s.UserAgent
-		if device == "" {
-			device = "Unknown device"
-		}
+
 		resp = append(resp, sessionResponse{
 			ID:           strconv.FormatInt(s.ID, 10),
-			Device:       device,
+			Device:       deviceName(s.UserAgent),
 			LastActivity: s.LastSeenAt.UTC().Format(time.RFC3339),
 			Current:      s.ID == currentID,
 		})

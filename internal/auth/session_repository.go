@@ -117,7 +117,7 @@ func (r *SessionRepository) TouchLastSeen(ctx context.Context, id int64) error {
 	_, err := r.db.Exec(ctx,
 		`UPDATE sessions SET last_seen_at = NOW()
 		  WHERE id = $1
-		    AND last_seen_at < NOW() - INTERVAL '1 minute'`,
+		    AND last_seen_at < NOW() - INTERVAL '5 minute'`,
 		id,
 	)
 	if err != nil {
