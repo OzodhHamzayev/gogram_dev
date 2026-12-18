@@ -10,13 +10,11 @@ import (
 	"gogram/internal/platform/httpx"
 )
 
-
 type sessionResponse struct {
 	ID           string `json:"id"`
 	Device       string `json:"device"`
 	LastActivity string `json:"lastActivity"`
 	Current      bool   `json:"current"`
-
 }
 
 func (h *Handler) ListSessions(w http.ResponseWriter, r *http.Request) {
