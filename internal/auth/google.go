@@ -1,4 +1,4 @@
-package models
+package auth
 
 // GoogleToken is the JSON response of Google's token endpoint
 // (https://oauth2.googleapis.com/token).

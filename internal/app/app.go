@@ -3,13 +3,12 @@ package app
 import (
 	"context"
 	"fmt"
+	"gogram/internal/auth"
 	"gogram/internal/config"
-	"gogram/internal/handler"
 	"gogram/internal/middleware"
 	"gogram/internal/platform/postgres"
-	"gogram/internal/repository"
 	"gogram/internal/routes"
-	"gogram/internal/service"
+	"gogram/internal/user"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -24,22 +23,23 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	googleService := &service.GoogleOAuthService{
+	googleClient := &auth.GoogleClient{
 		ClientID:     cfg.GoogleOauth.GoogleClientID,
 		RedirectURL:  cfg.GoogleOauth.GoogleRedirectURL,
 		ClientSecret: cfg.GoogleOauth.GoogleClientSecret,
 	}
-	sessions := repository.NewSessionRepository(pool)
-	h := &handler.Handler{
-		GoogleOAuth:       googleService,
-		Users:             repository.NewUserRepository(pool),
+	sessions := auth.NewSessionRepository(pool)
+	h := &auth.Handler{
+		GoogleOAuth:       googleClient,
+		OAuthAccounts:     auth.NewOAuthRepository(pool),
+		Users:             user.NewService(user.NewRepository(pool)),
 		Sessions:          sessions,
 		GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
 		FrontendURL:       cfg.App.FrontendURL,
 		CookieSecure:      cfg.Cookie.Secure,
 	}
-	auth := middleware.RequireAuth(sessions, h.ClearSessionCookie)
-	mux := routes.SetupRoutes(h, auth)
+	requireAuth := middleware.RequireAuth(sessions, h.ClearSessionCookie)
+	mux := routes.SetupRoutes(h, requireAuth)
 	mux.HandleFunc("GET /health", healthHandler(pool))
 
 	srv := &http.Server{

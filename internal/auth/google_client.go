@@ -1,26 +1,25 @@
-package service
+package auth
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"gogram/internal/models"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
-	"google.golang.org/api/option"
 	"google.golang.org/api/idtoken"
+	"google.golang.org/api/option"
 )
 
 const googleTokenURL = "https://oauth2.googleapis.com/token"
 
 var defaultHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
-type GoogleOAuthService struct {
+type GoogleClient struct {
 	ClientID     string
 	RedirectURL  string
 	ClientSecret string
@@ -28,9 +27,7 @@ type GoogleOAuthService struct {
 	HTTPClient *http.Client
 }
 
-
-
-func (g *GoogleOAuthService) AuthURL(
+func (g *GoogleClient) AuthURL(
 	state string,
 	codeChallenge string,
 	selectAccount bool,
@@ -53,7 +50,7 @@ func (g *GoogleOAuthService) AuthURL(
 	return "https://accounts.google.com/o/oauth2/v2/auth?" + params.Encode()
 }
 
-func (g *GoogleOAuthService) ExchangeCode(ctx context.Context, code, codeVerifier string) (*models.GoogleToken, error) {
+func (g *GoogleClient) ExchangeCode(ctx context.Context, code, codeVerifier string) (*GoogleToken, error) {
 	data := url.Values{}
 	data.Set("code", code)
 	data.Set("code_verifier", codeVerifier)
@@ -89,7 +86,7 @@ func (g *GoogleOAuthService) ExchangeCode(ctx context.Context, code, codeVerifie
 		return nil, fmt.Errorf("google token endpoint: status %d: %s: %s", resp.StatusCode, e.Error, e.Description)
 	}
 
-	var token models.GoogleToken
+	var token GoogleToken
 	if err := json.Unmarshal(body, &token); err != nil {
 		return nil, fmt.Errorf("decode token response: %w", err)
 	}
@@ -100,16 +97,14 @@ func (g *GoogleOAuthService) ExchangeCode(ctx context.Context, code, codeVerifie
 	return &token, nil
 }
 
-func (g *GoogleOAuthService) client() *http.Client {
+func (g *GoogleClient) client() *http.Client {
 	if g.HTTPClient != nil {
 		return g.HTTPClient
 	}
 	return defaultHTTPClient
 }
 
-
-
-func (g *GoogleOAuthService) VerifyIDToken(ctx context.Context, rawIDToken string) (*models.GoogleUser, error) {
+func (g *GoogleClient) VerifyIDToken(ctx context.Context, rawIDToken string) (*GoogleUser, error) {
 	if rawIDToken == "" {
 		return nil, errors.New("id_token is empty")
 	}
@@ -135,7 +130,7 @@ func (g *GoogleOAuthService) VerifyIDToken(ctx context.Context, rawIDToken strin
 	if !emailVerified {
 		return nil, errors.New("google email is not verified")
 	}
-	return &models.GoogleUser{
+	return &GoogleUser{
 		Sub:           payload.Subject,
 		Email:         email,
 		EmailVerified: emailVerified,

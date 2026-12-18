@@ -1,10 +1,12 @@
-package handler
+package auth
 
 import (
 	"context"
 	"errors"
 	"gogram/internal/middleware"
 	"gogram/internal/models"
+	"gogram/internal/platform/httpx"
+	"gogram/internal/user"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -12,8 +14,11 @@ import (
 )
 
 type UserStore interface {
-	FindOrCreateGoogleUser(ctx context.Context, gu *models.GoogleUser) (int, error)
-	GetByID(ctx context.Context, id int) (*models.User, error)
+	GetByID(ctx context.Context, id int) (*user.User, error)
+}
+
+type OAuthAccountStore interface {
+	FindOrCreateGoogleUser(ctx context.Context, gu *GoogleUser) (int, error)
 }
 
 type SessionStore interface {
@@ -23,9 +28,10 @@ type SessionStore interface {
 }
 
 type Handler struct {
-	GoogleOAuth GoogleOAuthService
-	Users       UserStore
-	Sessions    SessionStore
+	GoogleOAuth   GoogleOAuthService
+	OAuthAccounts OAuthAccountStore
+	Users         UserStore
+	Sessions      SessionStore
 
 	GoogleRedirectURL string
 
@@ -43,18 +49,18 @@ type userResponse struct {
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	subscriberID, ok := middleware.SubscriberID(r.Context())
 	if !ok {
-		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
+		httpx.WriteError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
 		return
 	}
 
 	user, err := h.Users.GetByID(r.Context(), subscriberID)
 	if errors.Is(err, models.ErrNotFound) {
-		writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
+		httpx.WriteError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
 		return
 	}
 	if err != nil {
 		slog.Error("load current user failed", "err", err)
-		writeError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
+		httpx.WriteError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
 		return
 	}
 
@@ -62,7 +68,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	if displayName == "" {
 		displayName = user.Email
 	}
-	writeJSON(w, http.StatusOK, userResponse{
+	httpx.WriteJSON(w, http.StatusOK, userResponse{
 		ID:          strconv.FormatInt(user.ID, 10),
 		DisplayName: displayName,
 		Email:       user.Email,
@@ -74,7 +80,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(middleware.SessionCookieName); err == nil && c.Value != "" {
 		if err := h.Sessions.Revoke(r.Context(), middleware.HashToken(c.Value)); err != nil {
 			slog.Error("revoke session failed", "err", err)
-			writeError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
+			httpx.WriteError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
 			return
 		}
 	}

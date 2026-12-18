@@ -6,7 +6,6 @@ import (
 	"net/url"
 )
 
-
 func RequireSameOrigin(frontendURL string) func(http.Handler) http.Handler {
 	allowed := originOf(frontendURL)
 	return func(next http.Handler) http.Handler {
@@ -45,16 +44,8 @@ func requestOrigin(r *http.Request) string {
 func forbidden(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusForbidden)
-	json.NewEncoder(w).Encode(map[string]string {
-		"code": "FORBIDDEN_ORIGIN",
+	json.NewEncoder(w).Encode(map[string]string{
+		"code":    "FORBIDDEN_ORIGIN",
 		"message": "request origin is not allowed",
 	})
 }
-
-
-
-
-
-
-
-

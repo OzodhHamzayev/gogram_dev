@@ -1,11 +1,9 @@
-package repository
+package auth
 
 import (
 	"context"
 	"errors"
 	"fmt"
-
-	"gogram/internal/models"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -13,15 +11,15 @@ import (
 
 var ErrEmailNotVerified = errors.New("google email not verified")
 
-type UserRepository struct {
+type OAuthRepository struct {
 	db *pgxpool.Pool
 }
 
-func NewUserRepository(db *pgxpool.Pool) *UserRepository {
-	return &UserRepository{db: db}
+func NewOAuthRepository(db *pgxpool.Pool) *OAuthRepository {
+	return &OAuthRepository{db: db}
 }
 
-func (r *UserRepository) FindOrCreateGoogleUser(ctx context.Context, gu *models.GoogleUser) (int, error) {
+func (r *OAuthRepository) FindOrCreateGoogleUser(ctx context.Context, gu *GoogleUser) (int, error) {
 	var id int
 
 	// 1. QIDIRISH: bu Google akkaunt oldin bog'langanmi?
@@ -81,24 +79,3 @@ func (r *UserRepository) FindOrCreateGoogleUser(ctx context.Context, gu *models.
 	}
 	return id, nil
 }
-
-func (r *UserRepository) GetByID(ctx context.Context, id int) (*models.User, error) {
-	var u models.User
-	err := r.db.QueryRow(ctx,
-		`SELECT id, COALESCE(email, ''), COALESCE(name, ''), COALESCE(avatar_url, '')
-		   FROM subscriber
-		  WHERE id = $1`,
-		id,
-	).Scan(&u.ID, &u.Email, &u.Name, &u.AvatarURL)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, models.ErrNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("get subscriberr: %w", err)
-	}
-	return &u, nil
-
-
-
-}
-

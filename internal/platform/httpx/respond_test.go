@@ -1,4 +1,4 @@
-package handler
+package httpx
 
 import (
 	"encoding/json"
@@ -13,7 +13,7 @@ type sample struct {
 }
 
 func TestDecodeJSON(t *testing.T) {
-	big := `{"name":"` + strings.Repeat("a", maxBodyBytes) + `"}`
+	big := `{"name":"` + strings.Repeat("a", MaxBodyBytes) + `"}`
 
 	tests := []struct {
 		name     string
@@ -38,7 +38,7 @@ func TestDecodeJSON(t *testing.T) {
 			rec := httptest.NewRecorder()
 			var dst sample
 
-			err := decodeJSON(rec, req, &dst)
+			err := DecodeJSON(rec, req, &dst)
 
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
@@ -68,7 +68,7 @@ func TestDecodeJSON(t *testing.T) {
 
 func TestWriteJSON(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeJSON(rec, http.StatusCreated, map[string]int{"n": 1})
+	WriteJSON(rec, http.StatusCreated, map[string]int{"n": 1})
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d", rec.Code)

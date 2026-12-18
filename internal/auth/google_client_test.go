@@ -1,4 +1,4 @@
-package service
+package auth
 
 import (
 	"net/url"
@@ -15,7 +15,7 @@ func TestAuthURL_Prompt(t *testing.T) {
 		{"consent", false, "consent"},
 	}
 
-	g := &GoogleOAuthService{ClientID: "id", RedirectURL: "http://localhost/cb"}
+	g := &GoogleClient{ClientID: "id", RedirectURL: "http://localhost/cb"}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

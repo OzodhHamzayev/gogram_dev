@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"gogram/internal/platform/httpx"
 	"log/slog"
 	"net/http"
 
@@ -39,19 +40,19 @@ func RequireAuth(store SessionFinder, clearCookie func(http.ResponseWriter)) fun
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			c, err := r.Cookie(SessionCookieName)
 			if err != nil || c.Value == "" {
-				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
+				httpx.WriteError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Not signed in.")
 				return
 			}
 
 			sessionID, subscriberID, err := store.FindByTokenHash(r.Context(), HashToken(c.Value))
 			if errors.Is(err, models.ErrNotFound) {
 				clearCookie(w)
-				writeError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Session expired.")
+				httpx.WriteError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Session expired.")
 				return
 			}
 			if err != nil {
 				slog.Error("session lookup failed", "err", err)
-				writeError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
+				httpx.WriteError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
 				return
 			}
 

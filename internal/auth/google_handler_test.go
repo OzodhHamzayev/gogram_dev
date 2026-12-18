@@ -1,10 +1,9 @@
-package handler
+package auth
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"gogram/internal/models"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -26,11 +25,11 @@ func (f *fakeGoogleOAuth) AuthURL(state, codeChallenge string, selectAccount boo
 	return f.authURL
 }
 
-func (f *fakeGoogleOAuth) ExchangeCode(ctx context.Context, code, codeVerifier string) (*models.GoogleToken, error) {
+func (f *fakeGoogleOAuth) ExchangeCode(ctx context.Context, code, codeVerifier string) (*GoogleToken, error) {
 	return nil, nil
 }
 
-func (f *fakeGoogleOAuth) VerifyIDToken(ctx context.Context, rawIDToken string) (*models.GoogleUser, error) {
+func (f *fakeGoogleOAuth) VerifyIDToken(ctx context.Context, rawIDToken string) (*GoogleUser, error) {
 	return nil, nil
 }
 

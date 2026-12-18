@@ -1,8 +1,6 @@
-package models
+package user
 
-import (
-	"time"
-)
+import "time"
 
 type User struct {
 	ID              int64
