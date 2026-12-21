@@ -19,9 +19,6 @@ func WriteError(w http.ResponseWriter, status int, code, message string) {
 	WriteJSON(w, status, map[string]string{"code": code, "message": message})
 }
 
-// DecodeJSON body'ni dst ga o'qiydi: 1 MB limit, noma'lum maydonlar rad etiladi,
-// body faqat bitta JSON qiymatdan iborat bo'lishi kerak.
-// Xato bo'lsa javobni o'zi yozadi (400 yoki 413) va xatoni qaytaradi.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, MaxBodyBytes)
 	dec := json.NewDecoder(r.Body)
