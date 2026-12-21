@@ -1,7 +1,6 @@
 include .env
 export
 
-# `go install` bilan o'rnatilgan vositalar (migrate) terminal PATH'ida bo'lmasa ham topilsin.
 export PATH := $(PATH):$(shell go env GOPATH)/bin
 up:
 	docker compose --env-file .env -f deploy/docker-compose.yml up -d
