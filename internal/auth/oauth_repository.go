@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -46,6 +47,8 @@ func (r *OAuthRepository) FindOrCreateGoogleUser(ctx context.Context, gu *Google
 		return 0, ErrEmailNotVerified
 	}
 
+	email := strings.ToLower(gu.Email)
+
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("begin tx: %w", err)
@@ -57,7 +60,7 @@ func (r *OAuthRepository) FindOrCreateGoogleUser(ctx context.Context, gu *Google
 		 VALUES ($1, $2, $3, NOW())
 		 ON CONFLICT (email) DO UPDATE SET updated_at = NOW()
 		 RETURNING id`,
-		gu.Email, gu.Name, gu.Picture,
+		email, gu.Name, gu.Picture,
 	).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("upsert subscriber: %w", err)
@@ -66,7 +69,7 @@ func (r *OAuthRepository) FindOrCreateGoogleUser(ctx context.Context, gu *Google
 	_, err = tx.Exec(ctx,
 		`INSERT INTO oauth_accounts (subscriber_id, provider, provider_user_id, email, last_login_at)
 		 VALUES ($1, 'google', $2, $3, NOW())`,
-		id, gu.Sub, gu.Email,
+		id, gu.Sub, email,
 	)
 	if err != nil {
 		return 0, fmt.Errorf("insert oauth account: %w", err)
