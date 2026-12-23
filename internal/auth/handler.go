@@ -15,6 +15,7 @@ import (
 
 type UserStore interface {
 	GetByID(ctx context.Context, id int) (*user.User, error)
+	FindOrCreateByEmail(ctx context.Context, email string) (int, error)
 }
 
 type OAuthAccountStore interface {
@@ -39,6 +40,8 @@ type Handler struct {
 
 	FrontendURL  string
 	CookieSecure bool
+
+	OTP OTP
 }
 
 type userResponse struct {
@@ -46,6 +49,11 @@ type userResponse struct {
 	DisplayName string `json:"displayName"`
 	Email       string `json:"email,omitempty"`
 	AvatarURL   string `json:"avatarUrl,omitempty"`
+}
+
+type OTP interface {
+	Start(ctx context.Context, rawEmail string) error
+	Verify(ctx context.Context, rawEmail, code string) (string, error)
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +99,6 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// ClearSessionCookie session cookie'ni o'chiradi (RequireAuth middleware ham ishlatadi).
 func (h *Handler) ClearSessionCookie(w http.ResponseWriter) {
 	h.clearCookie(w, middleware.SessionCookieName)
 }

@@ -164,26 +164,36 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionToken, err := randomToken()
-	if err != nil {
-		slog.Error("failed to generate session token", "err", err)
-		httpx.WriteError(w, http.StatusInternalServerError, "INTERNAL", "Internal server error.")
-		return
-	}
-	expiresAt := time.Now().Add(sessionTTL)
-
-	if err := h.Sessions.Create(r.Context(), subscriberID, middleware.HashToken(sessionToken), r.UserAgent(), clientIP(r), expiresAt); err != nil {
+	if err := h.createSession(w, r, subscriberID); err != nil {
 		slog.Error("failed to create session", "err", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "INTERNAL", "Login failed.")
 		return
 	}
 
-	h.setCookie(w, middleware.SessionCookieName, sessionToken, int(sessionTTL.Seconds()))
-	h.clearCookie(w, loggedOutCookieName)
-
 	slog.Info("google oauth login succeeded", "subscriber_id", subscriberID, "remote_addr", r.RemoteAddr)
 
 	http.Redirect(w, r, strings.TrimRight(h.FrontendURL, "/")+returnTo, http.StatusFound)
+}
+
+func (h *Handler) createSession(w http.ResponseWriter, r *http.Request, subscriberID int) error {
+	sessionToken, err := randomToken()
+	if err != nil {
+		return err
+	}
+	expiresAt := time.Now().Add(sessionTTL)
+	if err := h.Sessions.Create(
+		r.Context(), subscriberID,
+		middleware.HashToken(sessionToken),
+		r.UserAgent(),
+		clientIP(r),
+		expiresAt,
+	); err != nil {
+		return err
+	}
+
+	h.setCookie(w, middleware.SessionCookieName, sessionToken, int(sessionTTL.Seconds()))
+	h.clearCookie(w, loggedOutCookieName)
+	return nil
 }
 
 func (h *Handler) setCookie(w http.ResponseWriter, name, value string, maxAge int) {
