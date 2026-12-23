@@ -6,7 +6,9 @@ import (
 	"gogram/internal/auth"
 	"gogram/internal/config"
 	"gogram/internal/middleware"
+	"gogram/internal/otp"
 	"gogram/internal/platform/postgres"
+	"gogram/internal/platform/redis"
 	"gogram/internal/routes"
 	"gogram/internal/user"
 	"log/slog"
@@ -23,6 +25,19 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	redisPool, err := redis.Connect(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("connect redis: %w", err)
+	}
+	defer redisPool.Close()
+
+	// TUZATILDI: mailer va store handlerdan oldin yaratiladi, chunki handlerga store kerak.
+	smtpMailer := otp.NewSMTPMailer(*cfg.SMTP)
+	store, err := otp.NewStore(redisPool, smtpMailer, cfg.OTP.Secret)
+	if err != nil {
+		return fmt.Errorf("create otp store: %w", err)
+	}
+
 	googleClient := &auth.GoogleClient{
 		ClientID:     cfg.GoogleOauth.GoogleClientID,
 		RedirectURL:  cfg.GoogleOauth.GoogleRedirectURL,
@@ -37,7 +52,9 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
 		FrontendURL:       cfg.App.FrontendURL,
 		CookieSecure:      cfg.Cookie.Secure,
+		OTP:               store,
 	}
+
 	requireAuth := middleware.RequireAuth(sessions, h.ClearSessionCookie)
 	mux := routes.SetupRoutes(h, requireAuth)
 	mux.HandleFunc("GET /health", healthHandler(pool))

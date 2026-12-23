@@ -36,3 +36,22 @@ func (r *Repository) GetByID(ctx context.Context, id int) (*User, error) {
 	return &u, nil
 
 }
+
+func (r *Repository) FindOrCreateByEmail(ctx context.Context, email string) (int, error) {
+	var id int
+	err := r.db.QueryRow(ctx,
+		`INSERT INTO subscriber (email, email_verified_at)
+	VALUES ($1, NOW())
+	ON CONFLICT (email) DO UPDATE
+		SET email_verified_at = COALESCE(subscriber.email_verified_at, NOW()),
+			updated_at = NOW()
+	RETURNING id`,
+		email,
+	).Scan(&id)
+
+	if err != nil {
+		return 0, fmt.Errorf("find or create subscriber: %w", err)
+
+	}
+	return id, nil
+}
