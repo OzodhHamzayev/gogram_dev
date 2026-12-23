@@ -13,10 +13,13 @@ import (
 )
 
 type Config struct {
-	DB  		*DB
-	App 		*App
+	DB          *DB
+	App         *App
 	GoogleOauth *GoogleOauth
-	Cookie *Cookie
+	Cookie      *Cookie
+	Redis       *Redis
+	SMTP        *SMTP
+	OTP         *OTP
 }
 
 type DB struct {
@@ -26,6 +29,24 @@ type DB struct {
 	Password string
 	Username string
 }
+
+type Redis struct {
+	Addr     string
+	Password string
+}
+
+type SMTP struct {
+	Host     string
+	Port     string
+	Password string
+	Username string
+	From     string
+}
+
+type OTP struct {
+	Secret string
+}
+
 type App struct {
 	Name            string
 	Port            string
@@ -33,7 +54,7 @@ type App struct {
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
 	FrontendURL     string
-	Env string
+	Env             string
 }
 
 type GoogleOauth struct {
@@ -59,7 +80,7 @@ func Load() (*Config, error) {
 	var level slog.Level
 
 	timeout, err := time.ParseDuration(Getenv("APP_TIME_DURATION", "30s"))
-	if  err != nil {
+	if err != nil {
 		errs = append(errs, err)
 	}
 
@@ -90,32 +111,46 @@ func Load() (*Config, error) {
 
 	cfg := &Config{
 		DB: &DB{
-			Name: Getenv("DB_NAME", "postgres"),
-			Host: Getenv("DB_HOST", "localhost"),
-			Port: Getenv("DB_PORT", "5432"),
+			Name:     Getenv("DB_NAME", "postgres"),
+			Host:     Getenv("DB_HOST", "localhost"),
+			Port:     Getenv("DB_PORT", "5432"),
 			Password: Getenv("DB_PASSWORD", ""),
 			Username: Getenv("DB_USERNAME", "user"),
 		},
 		App: &App{
-			Name: Getenv("APP_NAME", "GoGram"),
-			Env: env,
-			LogLevel: level,
-			Host: Getenv("APP_HOST", "localhost"),
-			Port: Getenv("APP_PORT", "8080"),
+			Name:            Getenv("APP_NAME", "GoGram"),
+			Env:             env,
+			LogLevel:        level,
+			Host:            Getenv("APP_HOST", "localhost"),
+			Port:            Getenv("APP_PORT", "8080"),
 			ShutdownTimeout: timeout,
-			FrontendURL: Getenv("FRONTEND_URL", "http://127.0.0.1:5173"),
+			FrontendURL:     Getenv("FRONTEND_URL", "http://127.0.0.1:5173"),
 		},
 		GoogleOauth: &GoogleOauth{
-			GoogleClientID: Getenv("GOOGLE_CLIENT_ID", ""),
+			GoogleClientID:     Getenv("GOOGLE_CLIENT_ID", ""),
 			GoogleClientSecret: Getenv("GOOGLE_CLIENT_SECRET", ""),
-			GoogleRedirectURL: Getenv("GOOGLE_REDIRECT_URL","http://127.0.0.1:8080/auth/google/callback"),
+			GoogleRedirectURL:  Getenv("GOOGLE_REDIRECT_URL", "http://127.0.0.1:8080/auth/google/callback"),
 		},
 		Cookie: &Cookie{
 			Secure: secure,
 		},
+		Redis: &Redis{
+			Addr:     Getenv("REDIS_ADDR", "localhost:6379"),
+			Password: Getenv("REDIS_PASSWORD", ""),
+		},
+		SMTP: &SMTP{
+			Host:     Getenv("SMTP_HOST", ""),
+			Port:     Getenv("SMTP_PORT", ""),
+			Password: Getenv("SMTP_PASSWORD", ""),
+			Username: Getenv("SMTP_USERNAME", ""),
+			From:     Getenv("SMTP_FROM", ""),
+		},
+		OTP: &OTP{
+			Secret: Getenv("OTP_SECRET", ""),
+		},
 	}
 
-	if  err := errors.Join(errs...); err != nil {
+	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
 
