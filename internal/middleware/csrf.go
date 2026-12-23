@@ -17,7 +17,7 @@ func RequireSameOrigin(frontendURL string) func(http.Handler) http.Handler {
 			}
 			origin := requestOrigin(r)
 
-			if origin != allowed {
+			if allowed == "" || origin != allowed {
 				forbidden(w)
 				return
 			}
@@ -35,10 +35,10 @@ func originOf(raw string) string {
 }
 
 func requestOrigin(r *http.Request) string {
-	if r.Header.Get("Origin") != "" {
-		originOf(r.Header.Get("Referer"))
+	if origin := r.Header.Get("Origin"); origin != "" {
+		return origin
 	}
-	return r.Header.Get("Origin")
+	return originOf(r.Header.Get("Referer"))
 }
 
 func forbidden(w http.ResponseWriter) {
