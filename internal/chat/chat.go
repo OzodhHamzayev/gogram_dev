@@ -1,15 +1,10 @@
 package chat
 
-import (
-	"log/slog"
-	"time"
-)
+import "time"
 
 type Chat struct {
 	ID        int64
-	DirectKey *string    
+	DirectKey string
 	CreatedAt time.Time
-	UpdatedAt *time.Time 
-	slog slog.Logger
+	UpdatedAt time.Time
 }
-

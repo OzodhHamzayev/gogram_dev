@@ -33,7 +33,7 @@ func (h *Handler) OTPVerify(w http.ResponseWriter, r *http.Request) {
 
 	if err := httpx.DecodeJSON(w, r, &verifyOTPRequest); err != nil {
 		return
-	}
+	}	
 
 	email, err := h.OTP.Verify(r.Context(), verifyOTPRequest.Email, verifyOTPRequest.Code)
 	if err != nil {
