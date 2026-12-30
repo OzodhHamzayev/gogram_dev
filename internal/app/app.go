@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"gogram/internal/auth"
+	"gogram/internal/chat"
 	"gogram/internal/config"
 	"gogram/internal/middleware"
 	"gogram/internal/otp"
@@ -56,7 +57,8 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 
 	requireAuth := middleware.RequireAuth(sessions, h.ClearSessionCookie)
-	mux := routes.SetupRoutes(h, requireAuth)
+	users := chat.NewChatUser(chat.NewChatService(chat.NewChatRepository(pool)))
+	mux := routes.SetupRoutes(h, users, requireAuth)
 	mux.HandleFunc("GET /health", healthHandler(pool))
 
 	srv := &http.Server{

@@ -9,10 +9,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+type ChatRepository struct {
+	db *pgxpool.Pool
+}
 
-func CreateDirectChat(
+func NewChatRepository(db *pgxpool.Pool) *ChatRepository {
+	return &ChatRepository{db: db}
+}
+
+func (r *ChatRepository) CreateDirectChat(
 	ctx context.Context,
-	db *pgxpool.Pool,
 	userA, userB int64,
 ) (int64, error) {
 
@@ -22,7 +28,7 @@ func CreateDirectChat(
 
 	directKey := GenerateDirectKey(userA, userB)
 
-	tx, err := db.BeginTx(ctx, pgx.TxOptions{
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{
 		IsoLevel: pgx.ReadCommitted,
 	})
 
@@ -34,7 +40,7 @@ func CreateDirectChat(
 
 	var chatID int64
 
-    err = tx.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		INSERT INTO chats (direct_key)
 		VALUES $1
 		ON CONFLICT (direct_key) DO NOTHING	
@@ -43,7 +49,7 @@ func CreateDirectChat(
 	).Scan(&chatID)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		err = tx.QueryRow(ctx,`
+		err = tx.QueryRow(ctx, `
 		SELECT id FROM chats WHERE direct_key = $d
 		`, directKey).Scan(chatID)
 	}
@@ -52,7 +58,7 @@ func CreateDirectChat(
 		return 0, fmt.Errorf("get or create chat: %w", err)
 	}
 
-    _, err = tx.Exec(ctx, `
+	_, err = tx.Exec(ctx, `
         INSERT INTO chat_members (chat_id, user_id)
         VALUES ($1, $2), ($1, $3)
         ON CONFLICT (chat_id, user_id) DO NOTHING
@@ -61,31 +67,28 @@ func CreateDirectChat(
 	return int64(1), nil
 }
 
-
-func SearchUserFromDB(ctx context.Context, db *pgxpool.Pool,  name string) ([]string, error) { 
-	if name == "" {
-		return []string{}, fmt.Errorf("search table is empty")	
-	}
-
-	rows, err := db.Query(ctx,`
-		SELECT name FROM users WHERE name ILIKE $1 ORDER BY name LIMIT 20`,
-		"%"+name+"%",
+func (r *ChatRepository) SearchUserFromDB(ctx context.Context, search string) ([]FoundUser, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT id, COALESCE(name, ''), user_name
+		  FROM subscriber
+		 WHERE starts_with(lower(user_name), lower($1))
+		 ORDER BY user_name
+		 LIMIT 20`,
+		search,
 	)
-
 	if err != nil {
 		return nil, fmt.Errorf("search users: %w", err)
 	}
 	defer rows.Close()
 
-	users := []string{}
+	users := []FoundUser{}
 	for rows.Next() {
-		var n string
-		if err := rows.Scan(&n); err != nil {
+		var u FoundUser
+		if err := rows.Scan(&u.ID, &u.Name, &u.Username); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		users = append(users, n)
+		users = append(users, u)
 	}
-
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate users: %w", err)
 	}
