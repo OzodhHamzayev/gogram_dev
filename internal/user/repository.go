@@ -55,3 +55,20 @@ func (r *Repository) FindOrCreateByEmail(ctx context.Context, email string) (int
 	}
 	return id, nil
 }
+
+func (r *Repository) GetUserByUsername(ctx context.Context, username string) (*User, error) {
+	var u User
+	err := r.db.QueryRow(ctx,
+		`SELECT id, COALESCE(name, ''), user_name, COALESCE(bio, '')
+		   FROM subscriber
+		  WHERE user_name = $1`,
+		username,
+	).Scan(&u.ID, &u.Name, &u.Username, &u.Bio)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, models.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get subscriber by username: %w", err)
+	}
+	return &u, nil
+}
