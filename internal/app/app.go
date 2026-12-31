@@ -45,10 +45,11 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		ClientSecret: cfg.GoogleOauth.GoogleClientSecret,
 	}
 	sessions := auth.NewSessionRepository(pool)
+	userService := user.NewService(user.NewRepository(pool))
 	h := &auth.Handler{
 		GoogleOAuth:       googleClient,
 		OAuthAccounts:     auth.NewOAuthRepository(pool),
-		Users:             user.NewService(user.NewRepository(pool)),
+		Users:             userService,
 		Sessions:          sessions,
 		GoogleRedirectURL: cfg.GoogleOauth.GoogleRedirectURL,
 		FrontendURL:       cfg.App.FrontendURL,
@@ -58,7 +59,7 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	requireAuth := middleware.RequireAuth(sessions, h.ClearSessionCookie)
 	users := chat.NewChatUser(chat.NewChatService(chat.NewChatRepository(pool)))
-	mux := routes.SetupRoutes(h, users, requireAuth)
+	mux := routes.SetupRoutes(h, users, user.NewHandler(userService), requireAuth)
 	mux.HandleFunc("GET /health", healthHandler(pool))
 
 	srv := &http.Server{

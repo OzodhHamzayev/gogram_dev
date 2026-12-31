@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"gogram/internal/models"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,54 +18,31 @@ func NewChatRepository(db *pgxpool.Pool) *ChatRepository {
 	return &ChatRepository{db: db}
 }
 
-func (r *ChatRepository) CreateDirectChat(
-	ctx context.Context,
-	userA, userB int64,
-) (int64, error) {
-
-	if userA == userB {
-		return 0, errors.New("cannot create chat with yourself")
+func (r *ChatRepository) CreateDirectChat(ctx context.Context, userA, userB int64, directKey string) (int64, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin direct chat: %w", err)
 	}
+	defer tx.Rollback(ctx)
 
-	directKey := GenerateDirectKey(userA, userB)
-
-	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{
-		IsoLevel: pgx.ReadCommitted,
-	})
-
+	chatID, err := r.CreatePrivateChat(ctx, tx, directKey)
 	if err != nil {
 		return 0, err
 	}
 
-	defer tx.Rollback(ctx)
-
-	var chatID int64
-
-	err = tx.QueryRow(ctx, `
-		INSERT INTO chats (direct_key)
-		VALUES $1
-		ON CONFLICT (direct_key) DO NOTHING	
-		RETURNING id`,
-		directKey,
-	).Scan(&chatID)
-
-	if errors.Is(err, pgx.ErrNoRows) {
-		err = tx.QueryRow(ctx, `
-		SELECT id FROM chats WHERE direct_key = $d
-		`, directKey).Scan(chatID)
+	if err := r.AddChatMember(ctx, tx, chatID, userA); err != nil {
+		return 0, err
 	}
 
-	if err != nil {
-		return 0, fmt.Errorf("get or create chat: %w", err)
+	if err := r.AddChatMember(ctx, tx, chatID, userB); err != nil {
+		return 0, err
 	}
 
-	_, err = tx.Exec(ctx, `
-        INSERT INTO chat_members (chat_id, user_id)
-        VALUES ($1, $2), ($1, $3)
-        ON CONFLICT (chat_id, user_id) DO NOTHING
-    `, chatID, userA, userB)
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit direct chat: %w", err)
+	}
 
-	return int64(1), nil
+	return chatID, nil
 }
 
 func (r *ChatRepository) SearchUserFromDB(ctx context.Context, search string) ([]FoundUser, error) {
@@ -93,4 +71,79 @@ func (r *ChatRepository) SearchUserFromDB(ctx context.Context, search string) ([
 		return nil, fmt.Errorf("iterate users: %w", err)
 	}
 	return users, nil
+}
+
+func (r *ChatRepository) UserExists(ctx context.Context, userID int64) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM subscriber WHERE id = $1::bigint) 
+	`,
+		userID,
+	).Scan(&exists)
+
+	if err != nil {
+		return false, fmt.Errorf("check user exists: %w", err)
+	}
+
+	if !exists {
+		return false, nil
+	}
+
+	return true, nil
+}
+
+func (r *ChatRepository) GetPrivateChat(ctx context.Context, directKey string) (int64, error) {
+	var chatID int64
+	err := r.db.QueryRow(ctx, `
+		SELECT id FROM chats WHERE direct_key = $1	
+	`,
+		directKey,
+	).Scan(&chatID)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, models.ErrNotFound
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("get private chat: %w", err)
+	}
+
+	return chatID, nil
+}
+
+func (r *ChatRepository) CreatePrivateChat(ctx context.Context, tx pgx.Tx, directKey string) (int64, error) {
+	var chatID int64
+
+	err := tx.QueryRow(ctx, `
+		INSERT INTO chats (direct_key)
+		VALUES ($1)
+		ON CONFLICT (direct_key) DO NOTHING
+		RETURNING id
+	`,
+		directKey,
+	).Scan(&chatID)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, models.ErrNotFound
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("create private chat: %w", err)
+	}
+
+	return chatID, nil
+}
+
+func (r *ChatRepository) AddChatMember(ctx context.Context, tx pgx.Tx, chatID, userID int64) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO chat_members (chat_id, user_id)
+		VALUES ($1, $2)
+	`,
+		chatID, userID,
+	)
+	if err != nil {
+		return fmt.Errorf("add chat member: %w", err)
+	}
+
+	return nil
 }

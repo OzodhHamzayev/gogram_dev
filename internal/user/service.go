@@ -6,6 +6,7 @@ import "context"
 type Store interface {
 	GetByID(ctx context.Context, id int) (*User, error)
 	FindOrCreateByEmail(ctx context.Context, email string) (int, error)
+	GetUserByUsername(ctx context.Context, username string) (*User, error)
 }
 
 type Service struct {
@@ -22,4 +23,8 @@ func (s *Service) GetByID(ctx context.Context, id int) (*User, error) {
 
 func (s *Service) FindOrCreateByEmail(ctx context.Context, email string) (int, error) {
 	return s.store.FindOrCreateByEmail(ctx, email)
+}
+
+func (s *Service) GetByUsername(ctx context.Context, username string) (*User, error) {
+	return s.store.GetUserByUsername(ctx, username)
 }

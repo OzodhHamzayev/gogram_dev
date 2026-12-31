@@ -3,10 +3,11 @@ package routes
 import (
 	"gogram/internal/auth"
 	"gogram/internal/chat"
+	"gogram/internal/user"
 	"net/http"
 )
 
-func SetupRoutes(h *auth.Handler, users *chat.ChatUser, requireAuth func(http.Handler) http.Handler) *http.ServeMux {
+func SetupRoutes(h *auth.Handler, users *chat.ChatUser, profiles *user.Handler, requireAuth func(http.Handler) http.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /auth/google/login", h.GoogleLogin)
@@ -23,5 +24,8 @@ func SetupRoutes(h *auth.Handler, users *chat.ChatUser, requireAuth func(http.Ha
 	mux.HandleFunc("POST /api/auth/otp/verify", h.OTPVerify)
 
 	mux.Handle("GET /api/users", requireAuth(http.HandlerFunc(users.SearchUser)))
+	mux.Handle("GET /api/users/{username}", requireAuth(http.HandlerFunc(profiles.GetProfile)))
+
+	mux.Handle("POST /api/chats/private", requireAuth(http.HandlerFunc(users.OpenPrivateChat)))
 	return mux
 }
